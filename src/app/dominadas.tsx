@@ -18,6 +18,7 @@ import {
   ELBOW_CARE,
   GRIP_INFO,
   LIFT_INFO,
+  PULL_ROLE_INFO,
   PULLUP_REST_SECONDS,
   PULLUP_WARMUP,
   TEST_GRIP,
@@ -171,9 +172,10 @@ export default function PullupSession() {
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: insets.bottom + space.xxl }}>
       <Card style={{ gap: 4 }}>
-        <Text style={type.caption}>Hoy</Text>
+        <Text style={type.caption}>Hoy{dose.role && !dose.test ? ` · ${dose.role === 'suave' ? 'día suave' : `día de ${PULL_ROLE_INFO[dose.role].label.toLowerCase()}`}` : ''}</Text>
         <Text style={styles.dose}>{dose.test ? 'Test de máximo: una serie, todas las limpias' : doseText('dominada', dose)}</Text>
         <Text style={type.caption}>{dose.note}</Text>
+        {dose.role && !dose.test && <Text style={[type.caption, { color: colors.info }]}>{PULL_ROLE_INFO[dose.role].why}</Text>}
       </Card>
 
       {warning && (
@@ -192,7 +194,7 @@ export default function PullupSession() {
             </Text>
           ))}
           {kinds.length > 1 && (
-            <Text style={type.caption}>Primero las del agarre de la prueba, que es el que hay que dominar; después las del otro. En cada serie te digo cuál toca.</Text>
+            <Text style={type.caption}>En cada serie te digo qué agarre toca. No se elige: lo marca el plan para que la semana sea variada.</Text>
           )}
         </Card>
       )}
@@ -255,7 +257,7 @@ export default function PullupSession() {
                 </Text>
                 <Text style={styles.clock}>{dose.test ? 'Todas las limpias' : `${dose.reps} ${dose.reps === 1 ? 'repetición' : 'repeticiones'}`}</Text>
                 <Text style={[type.caption, { textAlign: 'center' }]}>
-                  {dose.weight > 0 ? `Con ${String(dose.weight).replace('.', ',')} kg en la mochila. ` : ''}Desde brazos estirados hasta la barbilla por encima de la barra.
+                  {dose.weight > 0 ? `Con ${String(dose.weight).replace('.', ',')} kg colgados. ` : ''}Desde brazos estirados hasta la barbilla por encima de la barra.{dose.cue ? ` ${dose.cue}` : ''}
                 </Text>
                 <View style={{ alignSelf: 'stretch' }}>
                   <Button label="Serie hecha" icon="checkmark-circle" onPress={finishSet} />
@@ -271,14 +273,27 @@ export default function PullupSession() {
         <>
           {negatives > 0 && (
             <>
-              <SectionTitle>3 · Para acabar: {negatives} bajadas lentas</SectionTitle>
+              <SectionTitle>Para acabar: {negatives} bajadas lentas</SectionTitle>
               <Card style={{ gap: space.sm }}>
                 <Text style={type.body}>Sube con un salto o desde un escalón y baja en 5 segundos, frenando todo el recorrido hasta estirar los brazos. Un minuto de descanso entre las dos.</Text>
                 <Text style={type.caption}>Es de lo que más fuerza da para la dominada con lastre. Si el codo molesta, sáltatelas: hoy no son obligatorias.</Text>
               </Card>
             </>
           )}
-          <SectionTitle>{negatives > 0 ? '4' : '3'} · ¿Cómo ha salido?</SectionTitle>
+          {(dose.extras ?? []).length > 0 && (
+            <>
+              <SectionTitle>Para acabar</SectionTitle>
+              <Card style={{ gap: space.sm }}>
+                {(dose.extras ?? []).map((x) => (
+                  <Text key={x} style={type.body}>
+                    {x}
+                  </Text>
+                ))}
+                <Text style={type.caption}>Si el codo o el hombro molestan, sáltatelo: no es obligatorio.</Text>
+              </Card>
+            </>
+          )}
+          <SectionTitle>¿Cómo ha salido?</SectionTitle>
           <Card style={{ gap: space.sm }}>
             <Text style={type.body}>
               Has hecho {done} {done === 1 ? 'serie' : 'series'}.

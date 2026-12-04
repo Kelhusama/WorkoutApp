@@ -1,4 +1,5 @@
 import { addDays, fromISODate, weekdayIndex, type ISODate } from './dates';
+import { ladderNext, ladderProgress } from './ladder';
 
 /**
  * Prueba del 16 de enero de 2027: peso muerto y dominadas con lastre, a tres repeticiones.
@@ -21,13 +22,17 @@ export const eventConfig: {
   targets: Record<'dominada' | 'peso_muerto', number>;
   /** Discos que hay para el cinturón, en kg. Lista vacía = ninguno. null = sin indicar: no se limita nada. */
   plates: number[] | null;
+  /** Días de dominadas decididos para cada semana del plan (clave: primer día de la semana). Sin decidir: cuatro. */
+  weekDays: Record<ISODate, number>;
 } = {
   date: EVENT_DATE,
   targets: { dominada: 12, peso_muerto: 100 },
   plates: null,
+  weekDays: {},
 };
 
-export function setEventConfig(c: { date?: ISODate; targets?: Partial<Record<'dominada' | 'peso_muerto', number>>; plates?: number[] | null }) {
+export function setEventConfig(c: { date?: ISODate; targets?: Partial<Record<'dominada' | 'peso_muerto', number>>; plates?: number[] | null; weekDays?: Record<ISODate, number> }) {
+  if (c.weekDays) eventConfig.weekDays = { ...c.weekDays };
   if (c.date) eventConfig.date = c.date;
   if (c.targets) Object.assign(eventConfig.targets, c.targets);
   if (c.plates !== undefined) eventConfig.plates = c.plates;
@@ -73,12 +78,13 @@ export const START: Record<Lift, { weight: number; reps: number }> = {
   peso_muerto: { weight: 80, reps: 8 },
 };
 
-export type Grip = 'prono' | 'supino' | 'neutro';
+export type Grip = 'prono' | 'supino' | 'neutro' | 'ancho';
 
 export const GRIP_INFO: Record<Grip, { label: string; how: string }> = {
   prono: { label: 'Prono', how: 'Palmas hacia fuera, manos a la anchura de los hombros. Es el más exigente y el que se entrena más.' },
   supino: { label: 'Supino', how: 'Palmas hacia ti, manos a la anchura de los hombros. Trabaja más el bíceps y suele salir algo más fácil.' },
   neutro: { label: 'Neutro', how: 'Palmas enfrentadas, en los agarres paralelos de la barra. El más amable con codos y hombros.' },
+  ancho: { label: 'Ancho', how: 'Palmas hacia fuera y manos bastante más abiertas que los hombros. Trabaja más la espalda y menos el bíceps; sin lastre.' },
 };
 
 /** Agarre que se da por hecho para la prueba mientras no se diga otro: es el que más se repite. */
@@ -97,6 +103,12 @@ export interface Dose {
   weight: number;
   /** Cómo hacerlo, en una frase. */
   note: string;
+  /** Papel del día de dominadas: fuerza, variedad, segunda de fuerza o suave. */
+  role?: PullRole;
+  /** Algo que cuidar en cada repetición (una pausa arriba, por ejemplo). */
+  cue?: string;
+  /** Trabajo extra para después de las series: aguantes arriba, rodillas al pecho… */
+  extras?: string[];
 }
 
 export interface WeekPlan {
@@ -325,7 +337,7 @@ export function fitToPlates(dose: Dose, plates: readonly number[] | null): Dose 
  */
 export function prescription(lift: Lift, week: WeekPlan, logs: readonly TrialLog[]): Dose {
   const dose = planned(lift, week, logs);
-  return lift === 'dominada' ? fitToPlates(dose, eventConfig.plates) : dose;
+  return lift === 'dominada' ? { ...fitToPlates(dose, eventConfig.plates), days: pullupDaysFor(week) } : dose;
 }
 
 /** Aviso si se acerca (o ya ha llegado) la semana con lastre y no hay ningún disco. */
@@ -338,8 +350,8 @@ export function platesWarning(today: ISODate): string | null {
   const d = fromISODate(first.from);
   const when = `${d.getDate()}/${d.getMonth() + 1}`;
   return left > 0
-    ? `El ${when} empieza el lastre en dominadas y aún no tienes discos para el cinturón. Con tres discos de 2 kg vale para todo el plan. Faltan ${left} días.`
-    : 'Ya toca lastre en las dominadas y no tienes discos: mientras tanto las haces sin peso y bajando despacio, pero consíguelos cuanto antes.';
+    ? `El ${when} empieza el lastre en dominadas y aún no has indicado ningún peso para colgarte. Vale una pesa rusa, una mancuerna o discos. Faltan ${left} días.`
+    : 'Ya toca lastre en las dominadas y no has indicado ningún peso: dime cuál tienes en «Tu lastre». Mientras tanto van sin peso.';
 }
 
 /** Peso estimado para tres repeticiones a partir de una serie (fórmula de Epley), redondeado a 0,5 kg. */
@@ -383,7 +395,7 @@ export function doseText(lift: Lift, dose: Dose): string {
  * semana para recuperar. Mismas repeticiones, un tercio menos de series, sin lastre y sin apurar.
  */
 export function isEasyPullupDay(date: ISODate, eventDate: ISODate = eventConfig.date): boolean {
-  return weekdayIndex(date) === 4 && isPullupDay(date, eventDate);
+  return pullRole(date, eventDate) === 'suave';
 }
 
 /** Último día fuerte de dominadas de una semana (el jueves, con cuatro días): ahí van los intentos al máximo. */
@@ -402,24 +414,85 @@ export function isMaxTestDay(date: ISODate, eventDate: ISODate = eventConfig.dat
   return !!week && week.weeksLeft === MAX_TEST_WEEK && lastHardPullupDay(week) === date;
 }
 
-/** Lo que toca de dominadas un día concreto: lo de la semana, el test de máximo, o la versión suave del viernes. */
+/**
+ * Repeticiones cómodas sin lastre para los días de variedad: un 60 % de lo que se haría al máximo sin peso,
+ * estimado con lo mejor de las últimas tres semanas (lo hecho con lastre se pasa a su equivalente sin él).
+ */
+export function easyReps(logs: readonly TrialLog[], today: ISODate): number {
+  const recent = logs.filter((l) => l.lift === 'dominada' && l.reps > 0 && l.date <= today && l.date >= addDays(today, -21));
+  const best = Math.max(START.dominada.reps, ...recent.map((l) => (l.weight > 0 ? repsInsteadOf(l.reps, l.weight) : l.reps)));
+  return Math.max(2, Math.min(5, Math.round(best * 0.6)));
+}
+
+/** Lastre de la escalera para hoy, o null si aún no se ha empezado con peso. */
+export function ladderToday(logs: readonly TrialLog[], today: ISODate) {
+  return ladderNext(
+    logs.filter((l) => l.lift === 'dominada'),
+    loadsWith(eventConfig.plates ?? []),
+    today,
+  );
+}
+
+/**
+ * Lo que toca de dominadas un día concreto. Cada día tiene su papel (ver `pullRole`): los de fuerza siguen la
+ * escalera del lastre; los de variedad y el suave van sin peso y con otros agarres. Fuera de los días del plan
+ * se propone una sesión de variedad, que no carga. El test de máximo y la descarga mandan sobre todo lo demás.
+ */
 export function pullupDose(date: ISODate, week: WeekPlan, logs: readonly TrialLog[]): Dose {
-  const dose = prescription('dominada', week, logs);
+  const base = prescription('dominada', week, logs);
   if (isMaxTestDay(date)) {
     return {
-      ...dose,
+      ...base,
       test: true,
       sets: 1,
       weight: 0,
       note: 'Test de máximo: calienta bien, descansa tres minutos y haz una sola serie con todas las que salgan limpias. Para cuando se rompa la técnica, no cuando no puedas más.',
     };
   }
-  if (!isEasyPullupDay(date)) return dose;
+  const role: PullRole = pullRole(date) ?? 'variedad';
+  const ladder = ladderToday(logs, date);
+  const easy = easyReps(logs, date);
+  const kg = (v: number) => String(v).replace('.', ',');
+
+  if (week.phase === 'descarga') {
+    // Semana de la prueba: la mitad de trabajo y nada al límite. El día suave, sin peso.
+    // Con el peso ya probado, no con uno nuevo: no es semana de estrenar nada.
+    const load = role === 'suave' || !ladder ? 0 : ladder.proven;
+    return { ...base, role, sets: 3, reps: load > 0 ? 1 : Math.max(2, easy - 1), weight: load, note: load > 0 ? `Descarga: tres series de una con ${kg(load)} kg, rápidas y limpias. Nada al límite.` : 'Descarga: tres series cortas sin lastre, solo para no perder el gesto.' };
+  }
+  if (role === 'variedad') {
+    return {
+      ...base,
+      role,
+      sets: 4,
+      reps: easy,
+      weight: 0,
+      note: `Sin lastre y con margen: dos series en neutro y dos en supino, de ${easy}. Si sobran, mejor.`,
+      extras: ['3 aguantes arriba: sube, quédate con la barbilla por encima de la barra de 5 a 10 segundos y baja despacio. Un minuto entre cada uno.'],
+    };
+  }
+  if (role === 'suave') {
+    return {
+      ...base,
+      role,
+      sets: 3,
+      reps: Math.max(1, easy - 1),
+      weight: 0,
+      note: 'Día suave: sin lastre y dejando margen en todas. Agarre ancho y neutro. Hoy se pule la técnica, no se busca el límite.',
+      extras: ['2 series de rodillas al pecho colgado (o piernas en L si salen), de 5 a 8 repeticiones, sin balanceo.'],
+    };
+  }
+  // Días de fuerza. Sin sesiones con peso todavía, lo de antes: repeticiones sin lastre que se van ajustando.
+  if (!ladder) return { ...base, role };
+  const sets = role === 'fuerza2' ? Math.max(3, ladder.sets - 1) : ladder.sets;
   return {
-    ...dose,
-    sets: Math.min(dose.sets, Math.max(2, Math.ceil((dose.sets * 2) / 3))),
-    weight: 0,
-    note: 'Día suave: sin lastre, menos series y dejando margen en todas. Hoy se pule la técnica, no se busca el límite.',
+    ...base,
+    role,
+    sets,
+    reps: ladder.reps,
+    weight: ladder.load,
+    note: role === 'fuerza2' ? `${ladderProgress(ladder)}, con una serie menos que el lunes y pausa arriba.` : `${ladderProgress(ladder)}. ${ladder.note}`,
+    cue: role === 'fuerza2' ? 'En cada repetición, aguanta 2 segundos arriba con la barbilla por encima de la barra.' : undefined,
   };
 }
 
@@ -450,19 +523,79 @@ export function pullupMark(date: ISODate, logs: readonly TrialLog[], today: ISOD
  */
 const PULLUP_WEEKDAYS: Record<number, readonly number[]> = { 4: [0, 1, 3, 4], 3: [0, 2, 4], 2: [0, 2], 1: [0] };
 
+/**
+ * Días de dominadas de una semana. En la descarga manda la plantilla (dos); el resto, lo que la app haya
+ * decidido para esa semana: cuatro si todo va bien, tres si los brazos venían cargados.
+ */
+export function pullupDaysFor(week: WeekPlan): number {
+  if (week.phase === 'descarga') return week.doses.dominada.days;
+  const decided = eventConfig.weekDays[week.from];
+  return decided === 3 || decided === 4 ? decided : 4;
+}
+
+/**
+ * ¿Cuántos días de dominadas conviene esta semana? Tres si los brazos vienen cargados (las últimas sesiones
+ * al límite, o más días de la cuenta) o si en la última semana se apuntaron molestias; si no, cuatro.
+ */
+export function decidePullupDays(input: { fatigue: boolean; discomfort: boolean }): 3 | 4 {
+  return input.fatigue || input.discomfort ? 3 : 4;
+}
+
+/**
+ * Papel de cada día de dominadas, para que la semana sea variada y cada sesión tenga un porqué:
+ * - fuerza: prono con lastre, el peldaño que toque. Es lo que se pide en la prueba.
+ * - variedad: neutro y supino sin lastre, y aguantes arriba. Volumen sin castigar el codo.
+ * - fuerza2: prono con lastre, una serie menos y con pausa arriba. Control en el punto más difícil.
+ * - suave: agarre ancho y neutro sin lastre, pocas series. Técnica y recuperación.
+ */
+export type PullRole = 'fuerza' | 'variedad' | 'fuerza2' | 'suave';
+
+export const PULL_ROLE_INFO: Record<PullRole, { label: string; why: string }> = {
+  fuerza: { label: 'Fuerza', why: 'Prono con lastre: es lo que te piden en la prueba.' },
+  variedad: { label: 'Variedad', why: 'Otros agarres y aguantes arriba: suma trabajo sin castigar el codo.' },
+  fuerza2: { label: 'Fuerza con pausa', why: 'Prono con lastre y pausa arriba: control en el punto más difícil.' },
+  suave: { label: 'Suave', why: 'Sin lastre y con margen: técnica y recuperación.' },
+};
+
+const ROLES_BY_DAYS: Record<number, readonly PullRole[]> = {
+  4: ['fuerza', 'variedad', 'fuerza2', 'suave'],
+  3: ['fuerza', 'variedad', 'suave'],
+  2: ['fuerza', 'suave'],
+  1: ['fuerza'],
+};
+
+/** Papel del día, o null si ese día no tocan dominadas. */
+export function pullRole(date: ISODate, eventDate: ISODate = eventConfig.date): PullRole | null {
+  if (!isPullupDay(date, eventDate)) return null;
+  const week = todayPlan(date, eventDate).week!;
+  const n = pullupDaysFor(week);
+  const i = (PULLUP_WEEKDAYS[n] ?? []).indexOf(weekdayIndex(date));
+  return ROLES_BY_DAYS[n]?.[i] ?? 'fuerza';
+}
+
+/** «lunes fuerza, martes variedad, jueves fuerza con pausa y viernes suave». */
+export function rolesText(week: WeekPlan): string {
+  const parts: string[] = [];
+  for (let d = week.from; d <= week.to; d = addDays(d, 1)) {
+    const r = pullRole(d);
+    if (r) parts.push(`${DAY_NAMES[weekdayIndex(d)]} ${PULL_ROLE_INFO[r].label.toLowerCase()}`);
+  }
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+}
+
 /** ¿Tocan dominadas ese día según el plan? */
 export function isPullupDay(date: ISODate, eventDate: ISODate = eventConfig.date): boolean {
   const week = todayPlan(date, eventDate).week;
   // Los días anteriores al comienzo del plan no cuentan: no hay semana a la que sumarlos.
   if (!week || date < week.from) return false;
-  return (PULLUP_WEEKDAYS[week.doses.dominada.days] ?? []).includes(weekdayIndex(date));
+  return (PULLUP_WEEKDAYS[pullupDaysFor(week)] ?? []).includes(weekdayIndex(date));
 }
 
 const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 /** «lunes, martes, jueves y viernes». */
 export function pullupDaysText(week: WeekPlan): string {
-  const names = (PULLUP_WEEKDAYS[week.doses.dominada.days] ?? []).map((i) => DAY_NAMES[i]);
+  const names = (PULLUP_WEEKDAYS[pullupDaysFor(week)] ?? []).map((i) => DAY_NAMES[i]);
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
@@ -604,7 +737,7 @@ export function pullupsPausedBy(gear: { gimnasio: boolean } | null | undefined):
 export function isElbowCareDay(date: ISODate): boolean {
   if (!isPullupDay(date)) return false;
   const week = todayPlan(date).week!;
-  const days = PULLUP_WEEKDAYS[week.doses.dominada.days] ?? [];
+  const days = PULLUP_WEEKDAYS[pullupDaysFor(week)] ?? [];
   const wd = weekdayIndex(date);
   return wd === 4 || wd === (days.includes(1) ? 1 : 2);
 }
@@ -622,52 +755,39 @@ export function withoutTrialWork<T extends { key: string }>(slots: readonly T[],
   return slots.filter((s) => !TRIAL_COVERS.includes(s.key));
 }
 
-/**
- * Agarre de cada día de dominadas: el de la prueba se repite más, y los otros dos reparten
- * el esfuerzo entre músculos y dan un respiro a los codos. En la descarga, solo el de la prueba.
- * Con tres días por semana, el del medio alterna supino y neutro de una semana a otra.
- */
+/** Agarre principal del día según su papel: el de la prueba los días de fuerza; neutro y ancho los otros. */
 export function gripFor(date: ISODate, eventDate: ISODate = eventConfig.date): Grip | null {
-  if (!isPullupDay(date, eventDate)) return null;
-  const week = todayPlan(date, eventDate).week!;
-  const days = PULLUP_WEEKDAYS[week.doses.dominada.days] ?? [];
-  const i = days.indexOf(weekdayIndex(date));
-  if (week.phase === 'descarga') return TEST_GRIP;
-  if (days.length >= 4) return ([TEST_GRIP, 'supino', 'neutro', TEST_GRIP] as const)[i];
-  if (days.length === 3) return i === 1 ? (week.weeksLeft % 2 === 0 ? 'supino' : 'neutro') : TEST_GRIP;
-  return TEST_GRIP;
+  const role = pullRole(date, eventDate);
+  if (!role) return null;
+  return role === 'variedad' ? 'neutro' : role === 'suave' ? 'ancho' : TEST_GRIP;
 }
 
-/** «lunes prono, martes supino, jueves neutro y viernes prono». */
 /**
- * Agarre de cada serie de la sesión de hoy. La primera mitad siempre en el agarre de la prueba, que es
- * el que hay que dominar y se hace más fresco; el resto, en el agarre del día (supino o neutro), que
- * reparte la carga del codo. Los días de prono, todas en prono. No se elige: lo marca el plan.
+ * Agarre de cada serie de la sesión de hoy. No se elige: lo marca el plan.
+ * - Fuerza: todas en prono, el de la prueba.
+ * - Variedad: la primera mitad en neutro y el resto en supino.
+ * - Suave: la primera mitad en ancho y el resto en neutro.
  */
 export function gripPlan(sets: number, date: ISODate, eventDate: ISODate = eventConfig.date): Grip[] {
-  const accent = gripFor(date, eventDate) ?? TEST_GRIP;
-  const main = accent === TEST_GRIP ? sets : Math.ceil(sets / 2);
-  return Array.from({ length: Math.max(0, sets) }, (_, i) => (i < main ? TEST_GRIP : accent));
+  const role = pullRole(date, eventDate) ?? 'variedad';
+  const [first, second]: [Grip, Grip] = role === 'variedad' ? ['neutro', 'supino'] : role === 'suave' ? ['ancho', 'neutro'] : [TEST_GRIP, TEST_GRIP];
+  const half = Math.ceil(sets / 2);
+  return Array.from({ length: Math.max(0, sets) }, (_, i) => (i < half ? first : second));
 }
 
 /** «3 series en prono y 3 en supino». */
 export function gripPlanText(grips: readonly Grip[]): string {
   const parts: string[] = [];
-  for (const g of ['prono', 'supino', 'neutro'] as const) {
+  for (const g of ['prono', 'ancho', 'neutro', 'supino'] as const) {
     const n = grips.filter((x) => x === g).length;
     if (n > 0) parts.push(`${parts.length === 0 ? `${n} ${n === 1 ? 'serie' : 'series'}` : n} en ${GRIP_INFO[g].label.toLowerCase()}`);
   }
   return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
 }
 
+/** Resumen de la semana por papeles; se conserva el nombre por las pantallas que ya lo usan. */
 export function gripsText(week: WeekPlan): string {
-  const parts: string[] = [];
-  for (let d = week.from; d <= week.to; d = addDays(d, 1)) {
-    const g = gripFor(d);
-    // Los días de supino o neutro, la primera mitad de las series sigue siendo en prono.
-    if (g) parts.push(`${DAY_NAMES[weekdayIndex(d)]} ${g === TEST_GRIP ? '' : `${GRIP_INFO[TEST_GRIP].label.toLowerCase()} y `}${GRIP_INFO[g].label.toLowerCase()}`);
-  }
-  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+  return rolesText(week);
 }
 
 // ---------- Colgarse ----------

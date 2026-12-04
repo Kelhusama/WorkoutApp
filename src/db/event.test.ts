@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { buildPlan, currentLevel, doneThisWeek, prescription } from '../domain/event';
 import { exportBackup, importBackup } from './backup';
-import { addTrialLog, deleteTrialLog, getLastBodyWeight, getTrialLogs } from './event';
+import { addTrialLog, deleteTrialLog, getLastBodyWeight, getTrialLogs, loadEventConfig } from './event';
 import { migrate } from './schema';
 import { createTestDb } from './testDb';
 
@@ -34,4 +34,25 @@ test('sesiones de la prueba: se guardan, ajustan lo que toca, se borran y van en
 
   await deleteTrialLog(db, a);
   assert.deepEqual((await getTrialLogs(db)).map((l) => l.lift), ['peso_muerto']);
+});
+
+test('la app decide una vez por semana los días de dominadas y lo guarda', async () => {
+  const { eventConfig, pullFatigue, setEventConfig, todayPlan } = await import('../domain/event');
+  const { today } = await import('../domain/dates');
+  const db = createTestDb();
+  await migrate(db);
+  setEventConfig({ weekDays: {} });
+  await loadEventConfig(db);
+  const week = todayPlan(today()).week;
+  if (!week || week.phase === 'descarga') return; // fuera del plan o en la descarga no se decide nada
+  // Sin nada apuntado: cuatro días, y queda guardado.
+  assert.equal(eventConfig.weekDays[week.from], 4);
+  const saved = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', `event_days_${week.from}`);
+  assert.equal(saved?.value, '4');
+  // Aunque luego se apunten molestias, la semana ya decidida no cambia a mitad.
+  await db.runAsync("INSERT INTO workout (date, type, title, state, created_at) VALUES (?, 'otro', 'x', 'molestias', 'x')", week.from);
+  await loadEventConfig(db);
+  assert.equal(eventConfig.weekDays[week.from], 4);
+  assert.equal(typeof pullFatigue, 'function');
+  setEventConfig({ weekDays: {} });
 });

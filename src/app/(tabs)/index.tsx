@@ -241,7 +241,7 @@ export default function TodayScreen() {
         <PlanRow icon="cloud-upload" tint={colors.warn} title="Saca una copia fuera del móvil" detail={backup.detail} onPress={() => router.push('/perfil')} />
       )}
       {platesWarning(todayDate) && (
-        <PlanRow icon="alert-circle" tint={colors.warn} title="Te hacen falta discos" detail="Para el cinturón, antes de que empiece el lastre. Toca para ver cuáles." onPress={() => router.push('/prueba')} />
+        <PlanRow icon="alert-circle" tint={colors.warn} title="Dime qué peso tienes" detail="Para el lastre de las dominadas: pesa rusa, mancuerna o discos. Toca para indicarlo." onPress={() => router.push('/prueba')} />
       )}
       {trial.phase === 'dia' && <PlanRow icon="trophy" title="Hoy es la prueba" detail="Calienta largo y empieza con un peso que sabes que sale." onPress={() => router.push('/prueba')} />}
 

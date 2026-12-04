@@ -96,22 +96,6 @@ test('sesiones de la semana y texto de la dosis', () => {
   assert.match(LIFT_INFO.dominada.rules, /hasta abajo/);
 });
 
-test('días de dominadas: entre semana, con descanso para los codos', async () => {
-  const { isPullupDay, pullupDaysText, isElbowCareDay } = await import('./event');
-  const plan = buildPlan();
-  assert.equal(pullupDaysText(plan[0]), 'lunes, martes, jueves y viernes');
-  assert.equal(pullupDaysText(plan[4]), 'lunes, miércoles y viernes');
-  assert.equal(pullupDaysText(plan[7]), 'lunes y miércoles');
-  // Primera semana (21–27 nov): lunes 23, martes 24, jueves 26 y viernes 27.
-  const first = ['2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'];
-  assert.deepEqual(first.filter((d) => isPullupDay(d)), ['2026-11-23', '2026-11-24', '2026-11-26', '2026-11-27']);
-  // Última semana: lunes 11 y miércoles 13; el 14 y el 15, descanso. El día de la prueba no hay plan.
-  assert.deepEqual(['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16'].map((d) => isPullupDay(d)), [true, false, true, false, false, false]);
-  // Cuidado de codos dos días por semana.
-  assert.deepEqual(first.filter((d) => isElbowCareDay(d)), ['2026-11-24', '2026-11-27']);
-  assert.deepEqual(['2026-12-21', '2026-12-23', '2026-12-25'].filter((d) => isElbowCareDay(d)), ['2026-12-23', '2026-12-25']);
-});
-
 test('avisos de dominadas: varios al día hasta que se apuntan', async () => {
   const { planTrialReminders } = await import('./event');
   const times = ['12:00', '09:00', '10:00'];
@@ -145,19 +129,6 @@ test('con el plan activo, las sesiones de casa no repiten las dominadas', async 
   assert.deepEqual(withoutTrialWork(TEMPLATES.B, true, '2026-11-24'), TEMPLATES.B);
   assert.deepEqual(withoutTrialWork(TEMPLATES.A, false, '2026-11-24'), TEMPLATES.A);
   assert.deepEqual(withoutTrialWork(TEMPLATES.A, true, '2027-01-20'), TEMPLATES.A);
-});
-
-test('agarres: el de la prueba se repite más y los otros reparten', async () => {
-  const { gripFor, gripsText, TEST_GRIP } = await import('./event');
-  assert.equal(TEST_GRIP, 'prono');
-  const plan = buildPlan();
-  assert.equal(gripsText(plan[0]), 'lunes prono, martes prono y supino, jueves prono y neutro y viernes prono');
-  assert.deepEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'].map((d) => gripFor(d)), ['prono', 'supino', null, 'neutro', 'prono']);
-  // Con tres días, el del medio alterna entre semanas.
-  assert.equal(gripsText(plan[3]), 'lunes prono, miércoles prono y neutro y viernes prono');
-  assert.equal(gripsText(plan[4]), 'lunes prono, miércoles prono y supino y viernes prono');
-  // En la descarga, solo el de la prueba.
-  assert.equal(gripsText(plan[7]), 'lunes prono y miércoles prono');
 });
 
 test('fecha y objetivos se pueden cambiar: el plan, los días y el nombre se mueven con ellos', async () => {
@@ -255,17 +226,6 @@ test('de viaje sin barra, el plan de dominadas no avisa esos días', async () =>
   assert.equal(pullupsPausedBy({ gimnasio: false }), true);
 });
 
-test('los agarres de la sesión los fija el plan: primero prono, luego el del día', async () => {
-  const { gripPlan, gripPlanText } = await import('./event');
-  // Lunes (día de prono): todas en prono.
-  assert.equal(gripPlanText(gripPlan(6, '2026-11-23')), '6 series en prono');
-  // Martes (día de supino): la primera mitad en prono y el resto en supino.
-  assert.deepEqual(gripPlan(5, '2026-11-24'), ['prono', 'prono', 'prono', 'supino', 'supino']);
-  assert.equal(gripPlanText(gripPlan(6, '2026-11-24')), '3 series en prono y 3 en supino');
-  assert.equal(gripPlanText(gripPlan(1, '2026-11-26')), '1 serie en prono');
-  assert.equal(gripPlanText(gripPlan(4, '2026-11-26')), '2 series en prono y 2 en neutro');
-});
-
 test('fatiga de tirón: dos sesiones al límite o más días de los planificados', async () => {
   const { pullFatigue } = await import('./event');
   const today = '2026-11-27';
@@ -282,24 +242,6 @@ test('fatiga de tirón: dos sesiones al límite o más días de los planificados
   assert.match(pullFatigue(many, today)!, /5 días/);
   // El peso muerto no cuenta, ni lo de hoy.
   assert.equal(pullFatigue([log('2026-11-25', 'peso_muerto', 80, 5, 0), log('2026-11-26', 'peso_muerto', 80, 5, 0), log(today, 'dominada', 0, 1, 0)], today), null);
-});
-
-test('el viernes es el día suave de dominadas: menos series, sin lastre', async () => {
-  const { buildPlan, isEasyPullupDay, pullupDose, prescription } = await import('./event');
-  const plan = buildPlan();
-  assert.deepEqual(['2026-11-23', '2026-11-24', '2026-11-26', '2026-11-27', '2026-11-28'].map((d) => isEasyPullupDay(d)), [false, false, false, true, false]);
-  for (const week of plan) {
-    const normal = prescription('dominada', week, []);
-    const friday = week.from <= '2026-11-27' && '2026-11-27' <= week.to ? '2026-11-27' : null;
-    if (!friday) continue;
-    const easy = pullupDose(friday, week, []);
-    assert.ok(easy.sets <= normal.sets && easy.sets >= Math.min(2, normal.sets));
-    assert.equal(easy.weight, 0);
-    assert.equal(easy.reps, normal.reps);
-    assert.match(easy.note, /suave/);
-    // El resto de días, lo de la semana.
-    assert.deepEqual(pullupDose('2026-11-23', week, []), normal);
-  }
 });
 
 test('calendario: las dominadas del plan salen como hechas, tocan o sin hacer', async () => {
@@ -384,4 +326,84 @@ test('objetivo realista: el nivel de hoy más lo que se suele ganar en las seman
   // En la semana de la prueba ya no se gana nada: lo que hay es lo que hay.
   const last = realisticTarget([log('2027-01-05', 'dominada', 8, 3, 1)], '2027-01-12', 80);
   assert.equal(last.low, last.high);
+});
+
+test('días de dominadas: cuatro si todo va bien, tres si la app decide aflojar; siempre entre semana', async () => {
+  const { buildPlan, decidePullupDays, isPullupDay, pullupDaysFor, pullupDaysText, setEventConfig } = await import('./event');
+  const plan = buildPlan();
+  const w8 = plan[0];
+  const week = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+  // Sin decidir nada: cuatro días, lunes, martes, jueves y viernes.
+  assert.equal(pullupDaysFor(w8), 4);
+  assert.equal(pullupDaysText(w8), 'lunes, martes, jueves y viernes');
+  assert.deepEqual(week.map((d) => isPullupDay(d)), [true, true, false, true, true, false, false]);
+  // La app decide tres para esa semana: lunes, miércoles y viernes.
+  setEventConfig({ weekDays: { [w8.from]: 3 } });
+  assert.equal(pullupDaysText(w8), 'lunes, miércoles y viernes');
+  assert.deepEqual(week.map((d) => isPullupDay(d)), [true, false, true, false, true, false, false]);
+  // Las demás semanas siguen en cuatro, y la de descarga en las dos de la plantilla.
+  assert.equal(pullupDaysFor(plan[3]), 4);
+  assert.equal(pullupDaysFor(plan[7]), 2);
+  setEventConfig({ weekDays: {} });
+  // Cuándo afloja: brazos cargados o molestias apuntadas.
+  assert.equal(decidePullupDays({ fatigue: false, discomfort: false }), 4);
+  assert.equal(decidePullupDays({ fatigue: true, discomfort: false }), 3);
+  assert.equal(decidePullupDays({ fatigue: false, discomfort: true }), 3);
+});
+
+test('papel de cada día de dominadas: fuerza, variedad, fuerza con pausa y suave', async () => {
+  const { buildPlan, gripPlan, gripPlanText, isEasyPullupDay, pullRole, rolesText, setEventConfig } = await import('./event');
+  const w8 = buildPlan()[0];
+  const days = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'];
+  assert.deepEqual(days.map((d) => pullRole(d)), ['fuerza', 'variedad', null, 'fuerza2', 'suave']);
+  assert.equal(rolesText(w8), 'lunes fuerza, martes variedad, jueves fuerza con pausa y viernes suave');
+  assert.deepEqual(days.map((d) => isEasyPullupDay(d)), [false, false, false, false, true]);
+  // Los agarres los fija el papel del día: no se eligen.
+  assert.equal(gripPlanText(gripPlan(5, '2026-11-23')), '5 series en prono');
+  assert.deepEqual(gripPlan(4, '2026-11-24'), ['neutro', 'neutro', 'supino', 'supino']);
+  assert.equal(gripPlanText(gripPlan(4, '2026-11-24')), '2 series en neutro y 2 en supino');
+  assert.equal(gripPlanText(gripPlan(3, '2026-11-27')), '2 series en ancho y 1 en neutro');
+  // Un día que no es del plan (hacer dominadas porque apetece): variedad, que no carga.
+  assert.deepEqual(gripPlan(4, '2026-11-25'), ['neutro', 'neutro', 'supino', 'supino']);
+  // Con tres días: fuerza, variedad y suave.
+  setEventConfig({ weekDays: { [w8.from]: 3 } });
+  assert.deepEqual(days.map((d) => pullRole(d)), ['fuerza', null, 'variedad', null, 'suave']);
+  setEventConfig({ weekDays: {} });
+});
+
+test('lo que toca cada día con una pesa de 8 kg: la escalera los días de fuerza y variedad sin lastre los demás', async () => {
+  const { buildPlan, pullupDose, setEventConfig } = await import('./event');
+  setEventConfig({ plates: [8, 10] });
+  const w6 = buildPlan().find((w) => w.weeksLeft === 6)!; // del 5 al 11 de diciembre
+  // Viernes 4: 4 series de 2 con 8 kg, con margen.
+  const logs = [log('2026-12-04', 'dominada', 8, 2, 1, 4)];
+  // Lunes, fuerza: siguiente peldaño, 5 series de 2 con 8 kg.
+  const mon = pullupDose('2026-12-07', w6, logs);
+  assert.deepEqual([mon.role, mon.sets, mon.reps, mon.weight], ['fuerza', 5, 2, 8]);
+  assert.match(mon.note, /Peldaño 4 de 6 con 8 kg/);
+  // Martes, variedad: sin lastre, con aguantes arriba de extra.
+  const tue = pullupDose('2026-12-08', w6, logs);
+  assert.deepEqual([tue.role, tue.sets, tue.weight], ['variedad', 4, 0]);
+  assert.ok(tue.reps >= 2 && tue.reps <= 5);
+  assert.match(tue.extras![0], /aguantes arriba/);
+  // Viernes, suave: sin lastre, tres series y con margen.
+  const fri = pullupDose('2026-12-11', w6, logs);
+  assert.deepEqual([fri.role, fri.sets, fri.weight], ['suave', 3, 0]);
+  assert.ok(fri.reps < tue.reps || fri.reps === 1);
+  // Semana siguiente, jueves: fuerza con pausa, una serie menos que el peldaño y con la indicación de la pausa.
+  const w5 = buildPlan().find((w) => w.weeksLeft === 5)!;
+  const thu = pullupDose('2026-12-17', w5, logs);
+  assert.deepEqual([thu.role, thu.sets, thu.reps, thu.weight], ['fuerza2', 4, 2, 8]);
+  assert.match(thu.cue!, /2 segundos arriba/);
+  // Lo apuntado el día suave o el de variedad (sin peso) no mueve la escalera.
+  const after = pullupDose('2026-12-14', w5, [...logs, log('2026-12-08', 'dominada', 0, 3, 2, 4), log('2026-12-11', 'dominada', 0, 2, 2, 3)]);
+  assert.deepEqual([after.sets, after.reps, after.weight], [5, 2, 8]);
+  // Sin sesiones con peso, los días de fuerza siguen con repeticiones sin lastre, como antes.
+  const none = pullupDose('2026-12-07', w6, []);
+  assert.deepEqual([none.role, none.weight], ['fuerza', 0]);
+  // Descarga: tres series de una, nada al límite.
+  const w1 = buildPlan().find((w) => w.weeksLeft === 1)!;
+  const taper = pullupDose('2027-01-11', w1, [log('2027-01-05', 'dominada', 10, 3, 1, 5)]);
+  assert.deepEqual([taper.sets, taper.reps, taper.weight], [3, 1, 10]);
+  setEventConfig({ plates: null });
 });

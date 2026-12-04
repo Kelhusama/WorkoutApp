@@ -41,7 +41,9 @@ import { LineChart } from '@/ui/LineChart';
 import { colors, radius, space, type, font } from '@/ui/theme';
 
 /** Tamaños de disco que se pueden indicar. */
-const PLATE_SIZES = [1, 1.25, 2, 2.5, 5] as const;
+const PLATE_SIZES = [1, 1.25, 2, 2.5, 5, 8, 10] as const;
+/** Los pesos grandes no son discos: una pesa rusa o una mancuerna colgadas. */
+const plateName = (p: number) => (p === 8 ? 'Pesa rusa de 8 kg' : p === 10 ? 'Mancuerna de 10 kg' : `Discos de ${String(p).replace('.', ',')} kg`);
 
 /** Kilos sin ceros de sobra y sin perder el cuarto de kilo: 2 · 2,5 · 1,25. */
 const kg = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -226,8 +228,7 @@ export default function TrialScreen() {
                 <Text style={type.caption}>{dose.note}</Text>
                 {lift === 'dominada' && (
                   <Text style={type.caption}>
-                    <Text style={{ ...font.w700, color: colors.text }}>Agarres de la semana:</Text> {gripsText(now.week)}. El viernes es el día suave: sin lastre y con menos series. El prono está todos los días porque
-                    es el que doy por hecho para la prueba ({GRIP_INFO[TEST_GRIP].how.split('.')[0].toLowerCase()}).
+                    <Text style={{ ...font.w700, color: colors.text }}>Esta semana:</Text> {gripsText(now.week)}. Los días de fuerza van en prono y con lastre, que es lo de la prueba; los de variedad y el suave, sin peso y con otros agarres. Los días los decide la app cada semana: cuatro si vas bien, tres si vienes cargado.
                   </Text>
                 )}
                 {lift === 'dominada' && !editing && (
@@ -298,17 +299,17 @@ export default function TrialScreen() {
       <Card style={{ gap: space.sm }}>
         <Text style={type.body}>
           {plates.length === 0
-            ? 'Cinturón, sin discos todavía.'
-            : `Discos: ${PLATE_SIZES.filter((p) => count(p) > 0).map((p) => `${count(p)} de ${kg(p)} kg`).join(', ')}.`}
+            ? 'Todavía no has indicado ningún peso.'
+            : `Tienes: ${PLATE_SIZES.filter((p) => count(p) > 0).map((p) => `${count(p)} de ${kg(p)} kg`).join(', ')}.`}
         </Text>
-        {plates.length > 0 && <Text style={type.caption}>Puedes montar: {loadsWith(plates).slice(1).map(kg).join(' · ')} kg.</Text>}
+        {plates.length > 0 && <Text style={type.caption}>Puedes colgarte: {loadsWith(plates).slice(1).map(kg).join(' · ')} kg.</Text>}
         {warn && <Text style={[type.caption, { color: colors.warn }]}>{warn}</Text>}
-        <Text style={type.caption}>Dime qué discos tienes y el plan te pedirá solo pesos que puedas montar.</Text>
+        <Text style={type.caption}>Dime qué pesos tienes (discos, una pesa rusa, una mancuerna) y el plan te pedirá solo lo que puedas colgarte. Con un peso fijo se progresa por series y repeticiones: la escalera.</Text>
         {PLATE_SIZES.map((p) => (
           <View key={p} style={styles.row}>
-            <Text style={[type.subtitle, { flex: 1 }]}>Discos de {kg(p)} kg</Text>
+            <Text style={[type.subtitle, { flex: 1 }]}>{plateName(p)}</Text>
             <View style={{ width: 170 }}>
-              <Stepper label={`discos de ${kg(p)} kilos`} value={count(p)} onChange={(n) => setPlates(p, n)} min={0} />
+              <Stepper label={plateName(p)} value={count(p)} onChange={(n) => setPlates(p, n)} min={0} />
             </View>
           </View>
         ))}
