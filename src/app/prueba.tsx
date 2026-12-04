@@ -41,9 +41,16 @@ import { LineChart } from '@/ui/LineChart';
 import { colors, radius, space, type, font } from '@/ui/theme';
 
 /** Tamaños de disco que se pueden indicar. */
-const PLATE_SIZES = [1, 1.25, 2, 2.5, 5, 8, 10] as const;
+const PLATE_SIZES = [1, 1.25, 1.5, 2, 2.5, 5, 8, 10] as const;
 /** Los pesos grandes no son discos: una pesa rusa o una mancuerna colgadas. */
-const plateName = (p: number) => (p === 8 ? 'Pesa rusa de 8 kg' : p === 10 ? 'Mancuerna de 10 kg' : `Discos de ${String(p).replace('.', ',')} kg`);
+const plateName = (p: number) =>
+  p === 8
+    ? 'Pesa rusa de 8 kg'
+    : p === 10
+      ? 'Mancuerna de 10 kg'
+      : p === 1.5 || p === 2
+        ? `Botellas de ${String(p).replace('.', ',')} L (o discos de ${String(p).replace('.', ',')} kg)`
+        : `Discos de ${String(p).replace('.', ',')} kg`;
 
 /** Kilos sin ceros de sobra y sin perder el cuarto de kilo: 2 · 2,5 · 1,25. */
 const kg = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -304,7 +311,7 @@ export default function TrialScreen() {
         </Text>
         {plates.length > 0 && <Text style={type.caption}>Puedes colgarte: {loadsWith(plates).slice(1).map(kg).join(' · ')} kg.</Text>}
         {warn && <Text style={[type.caption, { color: colors.warn }]}>{warn}</Text>}
-        <Text style={type.caption}>Dime qué pesos tienes (discos, una pesa rusa, una mancuerna) y el plan te pedirá solo lo que puedas colgarte. Con un peso fijo se progresa por series y repeticiones: la escalera.</Text>
+        <Text style={type.caption}>Dime qué pesos tienes (una pesa rusa, una mancuerna, botellas de agua en una mochila, discos) y el plan te pedirá solo lo que puedas colgarte. Un litro de agua pesa un kilo: con dos botellas de 2 L en la mochila y la pesa de 8 kg llegas a 12. Con un peso fijo se progresa por series y repeticiones: la escalera.</Text>
         {PLATE_SIZES.map((p) => (
           <View key={p} style={styles.row}>
             <Text style={[type.subtitle, { flex: 1 }]}>{plateName(p)}</Text>

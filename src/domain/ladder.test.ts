@@ -58,3 +58,14 @@ test('no se salta a un peso demasiado lejano', () => {
   assert.deepEqual([top.load, top.sets, top.reps], [10, 5, 3]);
   assert.match(top.note, /demasiado lejos/);
 });
+
+test('con botellas en la mochila hay pesos intermedios: se sube de 2 en 2 kg', () => {
+  // Pesa de 8 kg y dos botellas de 2 L: se pueden colgar 2, 4, 8, 10 y 12 kg.
+  const loads = [2, 4, 8, 10, 12];
+  assert.deepEqual(next([s('2026-12-04', 8, 5, 3, 1)], loads), [10, 4, 1]);
+  assert.deepEqual(next([s('2026-12-04', 10, 5, 3, 1)], loads), [12, 4, 1]);
+  // Con saltos de medio kilo disponibles no se sube de medio en medio: al menos 2 kg.
+  assert.deepEqual(next([s('2026-12-04', 8, 5, 3, 1)], [8, 8.5, 9, 9.5, 10]), [10, 4, 1]);
+  // Si lo único que hay por encima sube menos de 2 kg, se usa eso.
+  assert.deepEqual(next([s('2026-12-04', 8, 5, 3, 1)], [8, 9]), [9, 4, 1]);
+});

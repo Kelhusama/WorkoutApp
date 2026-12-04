@@ -110,4 +110,4 @@ Con tres días (lunes, miércoles y viernes): fuerza, variedad y suave.
 
 **Día de core** (`/core`, miércoles; martes si la semana es de tres días): barca, rodillas al pecho colgado, paseo con la pesa en una mano, giros sentado con la pesa, remo desde plancha con la mancuerna y bicho muerto. Unos 20 minutos, guiado. Progresa por su cuenta.
 
-**Pendiente de decidir**: el objetivo de la prueba sigue en 12 kg, que con este material no se puede cargar exacto. Propuesto: 10 kg × 3 con la mancuerna.
+**Pesos intermedios con botellas**: una mochila con botellas de agua (1 L = 1 kg) da los escalones que faltan. Con la pesa de 8 kg y dos botellas de 2 L se montan 10 y 12 kg, así que el objetivo de 12 kg vuelve a poder cargarse. Al cambiar de peso la escalera sube al menos 2 kg y como mucho 6.

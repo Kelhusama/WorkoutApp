@@ -28,6 +28,8 @@ export interface WeightedSession {
 
 /** Salto máximo razonable al pasar de un peso al siguiente. */
 export const MAX_JUMP_KG = 6;
+/** Y el mínimo que merece volver a empezar la escalera: con botellas se podrían montar saltos de medio kilo. */
+export const MIN_JUMP_KG = 2;
 
 /** Días que cuenta una sesión para saber por dónde vas. Más antigua, se da por perdida la costumbre. */
 const RECENT_DAYS = 28;
@@ -82,7 +84,9 @@ export function ladderNext(sessions: readonly WeightedSession[], loads: readonly
     const next = LADDER[rung + 1];
     return at(rung + 1, `La última salió con margen: hoy ${text(next[0], next[1])} con ${kg(load)} kg.`);
   }
-  const heavier = all[all.indexOf(load) + 1];
+  // El siguiente peso: el primero que suba al menos 2 kg; si no lo hay, el mayor que se pueda montar por encima.
+  const above = all.filter((l) => l > load);
+  const heavier = above.find((l) => l - load >= MIN_JUMP_KG) ?? above[above.length - 1];
   // Un salto de más de 6 kg de golpe no es una progresión: es una lesión esperando.
   if (heavier !== undefined && heavier - load > MAX_JUMP_KG) {
     return at(rung, `Has completado la escalera con ${kg(load)} kg. El siguiente peso que tienes (${kg(heavier)} kg) queda demasiado lejos: mantén ${text(5, 3)} hasta tener algo intermedio.`);
