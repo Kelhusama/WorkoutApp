@@ -89,3 +89,5 @@ render('android-icon-background.png', { size: 1024, draw: false });
 render('android-icon-monochrome.png', { size: 1024, scale: 0.86, bg: 'none', mono: true });
 render('splash-icon.png', { size: 1024, scale: 0.86, bg: 'none' });
 render('favicon.png', { size: 48, bg: 'round' });
+// Icono de los avisos: Android lo quiere blanco sobre transparente y lo tiñe con el color que se le indique.
+render('notification-icon.png', { size: 96, scale: 1.35, bg: 'none', mono: true });
