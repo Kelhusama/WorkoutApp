@@ -29,7 +29,7 @@ interface Props {
   /** Lo que se enseña al acabar (cómo ha ido y guardar). */
   outro: ReactNode;
   /** Salir a la lista completa, para corregir a mano. */
-  onList: () => void;
+  onList?: () => void;
   bottomInset?: number;
   /** Sesión ligera: descansos más cortos. */
   light?: boolean;
@@ -245,7 +245,7 @@ export function GuidedSession({ slots, targetOf, values, onSets, intro, outro, o
               top();
             }}
           />
-          <Button label="Ya la he hecho: apuntarla sin guía" variant="ghost" onPress={onList} />
+          {onList && <Button label="Ya la he hecho: apuntarla sin guía" variant="ghost" onPress={onList} />}
         </>
       )}
 
@@ -372,7 +372,7 @@ export function GuidedSession({ slots, targetOf, values, onSets, intro, outro, o
             <Text style={[type.caption, { textAlign: 'center' }]}>Ya está todo apuntado. Dime cómo ha ido y guarda.</Text>
           </View>
           {outro}
-          <Button label="Repasar o corregir las series" variant="ghost" onPress={onList} />
+          {onList && <Button label="Repasar o corregir las series" variant="ghost" onPress={onList} />}
         </>
       )}
     </ScrollView>

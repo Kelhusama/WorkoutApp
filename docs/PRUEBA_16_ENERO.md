@@ -73,3 +73,41 @@ No hay ensayos serios sobre programas de dominadas de este tipo: es práctica de
 - **Objetivo realista**: la pantalla de la prueba calcula un rango para el día de la prueba (nivel de hoy más 0,5–1,25 kg por semana de entrenamiento que queda) y lo compara con el objetivo.
 - **Agarres fijados por el plan**: primero prono y luego el del día; no se eligen.
 - **Colgarse**: el intento al máximo, el último día fuerte de la semana (jueves).
+
+## Plan con peso fijo (4/12/2026)
+
+El material real es una pesa rusa de 8 kg y una mancuerna de 10 kg, no discos de 2 kg. El 4 de diciembre ya salían 4 series de 2 con 8 kg. El plan se rehace sobre eso.
+
+**Lo indispensable**: dominadas 3 o 4 días por semana y un día de core. Gimnasio y sesiones de casa siguen disponibles, pero son opcionales: no avisan y, si no se hacen, no cuentan como «sin hacer».
+
+**La escalera** (`src/domain/ladder.ts`): con el mismo peso, cada vez más trabajo.
+
+| Peldaño | Series × repeticiones |
+|---|---|
+| 1 | 4 × 1 |
+| 2 | 5 × 1 |
+| 3 | 4 × 2 |
+| 4 | 5 × 2 |
+| 5 | 4 × 3 |
+| 6 | 5 × 3 |
+
+- Se sube un peldaño cuando la sesión sale entera y sobra al menos una; al límite se repite; sin contestar lo que quedaba, también.
+- Al completar el 6 se pasa al siguiente peso y se vuelve al 1. No se salta a un peso más de 6 kg por encima.
+- Manda la mejor sesión con peso de las últimas cuatro semanas, se hiciera el día que se hiciera.
+
+**Papel de cada día** (`pullRole`):
+
+| Día | Qué | Para qué |
+|---|---|---|
+| Fuerza (lunes) | Prono con lastre, el peldaño que toque, y 2 bajadas lentas | Lo que se pide en la prueba |
+| Variedad (martes) | 4 series sin lastre, neutro y supino, y 3 aguantes arriba de 5–10 s | Volumen sin castigar el codo |
+| Fuerza con pausa (jueves) | Prono con lastre, una serie menos, 2 s de pausa arriba | Control en el punto más difícil |
+| Suave (viernes) | 3 series sin lastre, ancho y neutro, y rodillas al pecho colgado | Técnica y recuperación |
+
+Con tres días (lunes, miércoles y viernes): fuerza, variedad y suave.
+
+**Cuántos días**: lo decide la app al empezar cada semana y queda guardado. Tres si las dos últimas sesiones acabaron al límite, si hubo cinco días de dominadas en siete, o si en la última semana se apuntaron molestias (o dos veces «cansado»). Si no, cuatro.
+
+**Día de core** (`/core`, miércoles; martes si la semana es de tres días): barca, rodillas al pecho colgado, paseo con la pesa en una mano, giros sentado con la pesa, remo desde plancha con la mancuerna y bicho muerto. Unos 20 minutos, guiado. Progresa por su cuenta.
+
+**Pendiente de decidir**: el objetivo de la prueba sigue en 12 kg, que con este material no se puede cargar exacto. Propuesto: 10 kg × 3 con la mancuerna.

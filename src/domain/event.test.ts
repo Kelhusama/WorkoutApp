@@ -407,3 +407,23 @@ test('lo que toca cada día con una pesa de 8 kg: la escalera los días de fuerz
   assert.deepEqual([taper.sets, taper.reps, taper.weight], [3, 1, 10]);
   setEventConfig({ plates: null });
 });
+
+test('día de core: el día entre semana en que descansan los brazos; solo dominadas y core son indispensables', async () => {
+  const { buildPlan, isCoreDay, planCoreReminders, requiredOn, setEventConfig } = await import('./event');
+  const w8 = buildPlan()[0];
+  const days = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28'];
+  // Con cuatro días de dominadas, el core es el miércoles.
+  assert.deepEqual(days.map((d) => isCoreDay(d)), [false, false, true, false, false, false]);
+  assert.deepEqual(days.map((d) => requiredOn(d)), ['dominadas', 'dominadas', 'core', 'dominadas', 'dominadas', null]);
+  // Avisos del core: los del miércoles, hasta que se apunta.
+  const now = new Date(2026, 10, 23, 8, 0);
+  const all = planCoreReminders(['09:00', '12:00'], now, '2026-11-23', 5);
+  assert.deepEqual(all.map((r) => r.id), ['rem-core-2026-11-25-0', 'rem-core-2026-11-25-1']);
+  assert.equal(planCoreReminders(['09:00'], now, '2026-11-23', 5, new Set(['2026-11-25'])).length, 0);
+  // Con tres días (lunes, miércoles y viernes), el core pasa al martes.
+  setEventConfig({ weekDays: { [w8.from]: 3 } });
+  assert.deepEqual(days.map((d) => isCoreDay(d)), [false, true, false, false, false, false]);
+  setEventConfig({ weekDays: {} });
+  // En la semana de la prueba no hay core.
+  assert.equal(isCoreDay('2027-01-13'), false);
+});

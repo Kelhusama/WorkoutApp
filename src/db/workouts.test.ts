@@ -8,7 +8,10 @@ import { addTrialLog, deleteTrialLog } from './event';
 import { loadDays, markMissed, saveGymSession } from './repo';
 import { migrate } from './schema';
 import { createTestDb } from './testDb';
-import { addWorkout, deleteWorkout, getWorkouts, setWorkoutMeta, updateWorkout } from './workouts';
+import { addWorkout, deleteWorkout, getWorkouts, saveCoreSession, setWorkoutMeta, updateWorkout } from './workouts';
+import { getPrescriptions } from './repo';
+import { saveTrialActive } from './settings';
+import { CORE_DAY } from '../domain/templates';
 
 const DAY = '2026-11-23'; // lunes: toca gimnasio
 
@@ -128,4 +131,39 @@ test('copia de seguridad: los entrenamientos van y vuelven enteros, sin duplicar
   const fresh = await setup();
   await importBackup(fresh, old);
   assert.deepEqual((await getWorkouts(fresh, DAY, DAY)).map((x) => [x.type, x.load]), [['gimnasio', 3], ['dominadas', 2]]);
+});
+
+test('día de core: se guarda como entrenamiento y cada ejercicio progresa por su cuenta', async () => {
+  const db = await setup();
+  const targets = await getPrescriptions(db, CORE_DAY);
+  const values = Object.fromEntries(CORE_DAY.map((s) => [s.key, Array(targets[s.key].sets).fill(targets[s.key].reps)]));
+  // Uno se salta (todo a cero): ni sube ni baja.
+  values['K.giros'] = values['K.giros'].map(() => 0);
+  const changes = await saveCoreSession(db, { date: DAY, feeling: 'facil', state: 'energia', minutes: 21, slots: CORE_DAY, targets, values });
+  assert.ok(changes.length === CORE_DAY.length - 1 && changes.every((c) => c.changed));
+  const after = await getPrescriptions(db, CORE_DAY);
+  assert.ok(after['K.hollow'].reps > targets['K.hollow'].reps);
+  assert.deepEqual(after['K.giros'], targets['K.giros']);
+  const w = await getWorkouts(db, DAY, DAY);
+  assert.deepEqual(w.map((x) => [x.type, x.title, x.load, x.state, x.minutes]), [['core', 'Core', 1, 'energia', 21]]);
+  // Guardar otra vez el mismo día no duplica ni vuelve a subir.
+  assert.equal((await saveCoreSession(db, { date: DAY, feeling: 'dura', state: null, minutes: null, slots: CORE_DAY, targets, values })).length, 0);
+  assert.equal((await getWorkouts(db, DAY, DAY)).length, 1);
+  assert.deepEqual(await getPrescriptions(db, CORE_DAY), after);
+});
+
+test('con el plan activo, lo opcional que no se hace no cuenta como «sin hacer»; dominadas y core, sí', async () => {
+  const db = await setup();
+  const status = async (date: string) => (await loadDays(db, date, date)).days[0].status;
+  // Semana del 23 al 29 de noviembre, ya pasada. Sin el plan activo, todo lo no hecho es «sin hacer».
+  assert.equal(await status('2026-11-23'), 'missed');
+  await saveTrialActive(db, true);
+  // Lunes (dominadas) y miércoles (core) sin hacer: cuentan. 
+  assert.equal(await status('2026-11-23'), 'missed');
+  assert.equal(await status('2026-11-25'), 'missed');
+  // Un día sin nada indispensable (antes de empezar el plan, por ejemplo) no cuenta aunque tocara gimnasio.
+  assert.equal(await status('2026-11-16'), 'rest');
+  // Si se marca a mano «hoy no entreno», eso se respeta.
+  await markMissed(db, '2026-11-16', 'gym');
+  assert.equal(await status('2026-11-16'), 'missed');
 });

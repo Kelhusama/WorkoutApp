@@ -6,7 +6,7 @@ import { loadDays } from '@/db/repo';
 import { getTrialLogs } from '@/db/event';
 import { getReminderSettings, getTrialActive } from '@/db/settings';
 import { addDays, today } from '@/domain/dates';
-import { isPullupDay, planTrialReminders, pullupsPausedBy } from '@/domain/event';
+import { planCoreReminders, planTrialReminders, pullupsPausedBy } from '@/domain/event';
 import { REMINDER_PREFIX, planLogReminders, planReminders } from '@/domain/reminders';
 
 const CHANNEL = 'recordatorios';
@@ -63,13 +63,15 @@ async function doSync(db: SQLiteDatabase) {
   // De viaje sin barra no hay dominadas del plan: esos días vuelven a avisar de la sesión de viaje.
   const paused = new Set(days.filter((d) => pullupsPausedBy(d.trip?.gear)).map((d) => d.date));
   // Avisos de sesión en casa y, si el plan de la prueba está activo, los de dominadas (a las mismas horas).
-  const reminders = [
-    // Con el plan activo, los días de dominadas solo avisan de las dominadas: van primero.
-    ...(settings.enabled ? planReminders(trialActive ? days.filter((d) => !isPullupDay(d.date) || paused.has(d.date)) : days, settings, now) : []),
-    // Por la noche, si un día de gimnasio sigue sin apuntar.
-    ...planLogReminders(days, settings, now),
-    ...(trialActive ? planTrialReminders(await getTrialLogs(db), settings.times, now, from, HORIZON_DAYS, paused) : []),
-  ];
+  // Con el plan de la prueba activo, lo indispensable son las dominadas y el día de core: solo eso avisa.
+  // Gimnasio y sesiones de casa siguen disponibles, pero sin avisos. Sin el plan, los avisos de siempre.
+  const coreDone = new Set(days.filter((d) => d.workouts.some((w) => w.type === 'core')).map((d) => d.date));
+  const reminders = trialActive
+    ? [
+        ...planTrialReminders(await getTrialLogs(db), settings.times, now, from, HORIZON_DAYS, paused),
+        ...planCoreReminders(settings.times, now, from, HORIZON_DAYS, new Set([...coreDone, ...paused])),
+      ]
+    : [...(settings.enabled ? planReminders(days, settings, now) : []), ...planLogReminders(days, settings, now)];
   for (const r of reminders) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,

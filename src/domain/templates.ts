@@ -100,6 +100,20 @@ export const LEG_KEYS: Record<SessionKind, string[]> = {
   C: ['C.zancada', 'C.pm1'],
 };
 
+/**
+ * Día de core: una sesión entera de abdomen y agarre, con la pesa rusa de 8 kg y la mancuerna de 10 kg.
+ * Va a mitad de semana, el día que los brazos descansan de las dominadas. Sus claves son propias (K.…):
+ * progresa por su cuenta, sin mezclarse con el abdomen suelto de las sesiones de casa.
+ */
+export const CORE_DAY: Slot[] = [
+  slot('K.hollow', 'hollow', 3, 20, 45, 4, { allowsTempo: false, step: 5, note: 'La postura de la dominada estricta.' }),
+  slot('K.rodillas', 'rodillas_colgado', 3, 6, 12, 4, { allowsTempo: false, note: 'Sin balanceo. Si salen fáciles, estira las piernas en L.' }),
+  slot('K.paseo', 'paseo_pesa', 2, 30, 60, 3, { allowsTempo: false, step: 5, note: 'Con la pesa rusa de 8 kg; cuando sobre, con la mancuerna de 10.' }),
+  slot('K.giros', 'giros_pesa', 3, 10, 20, 4, { allowsTempo: false, step: 2, note: 'Con la pesa rusa de 8 kg. Despacio.' }),
+  slot('K.remo', 'remo_plancha', 2, 5, 10, 3, { allowsTempo: false, note: 'Con la mancuerna de 10 kg.' }),
+  slot('K.deadbug', 'dead_bug', 2, 8, 12, 3, { allowsTempo: false, note: 'Para acabar: lento y con la zona lumbar pegada al suelo.' }),
+];
+
 /** Abdomen de cada sesión. De viaje se hace el que no necesita barra. */
 export const CORE_KEYS: Record<SessionKind, string> = { A: 'A.hollow', B: 'B.deadbug', C: 'C.rodillas' };
 

@@ -151,6 +151,31 @@ export const ILLUSTRATIONS: Record<string, Illustration> = {
     bothArms: true,
     caption: 'Manos en el borde de la silla. Baja doblando los codos hacia atrás hasta 90° y sube.',
   },
+  paseo_pesa: {
+    start: { ...standing, hand: [104, 128], elbowBend: 1, foot: [92, 198], farFoot: [108, 198] },
+    end: { ...standing, hand: [104, 128], elbowBend: 1, foot: [110, 198], farFoot: [90, 198] },
+    props: [FLOOR],
+    focus: ['abs', 'forearm'],
+    held: 'dumbbell',
+    caption: 'La pesa en una mano y el cuerpo recto: camina despacio sin inclinarte hacia ningún lado.',
+  },
+  giros_pesa: {
+    start: { hip: [84, 188], torso: -62, hand: [132, 150], elbowBend: 1, foot: [150, 192], kneeBend: -1 },
+    end: { hip: [84, 188], torso: -62, hand: [122, 164], elbowBend: 1, foot: [150, 192], kneeBend: -1 },
+    props: [FLOOR],
+    focus: ['abs'],
+    bothArms: true,
+    held: 'dumbbell',
+    caption: 'Sentado e inclinado un poco hacia atrás, lleva la pesa de un lado a otro girando el tronco.',
+  },
+  remo_plancha: {
+    start: { hip: [93.4, 167.6], torso: -24.3, hand: [140, 196], elbowBend: 1, foot: [26, 196], kneeBend: 1, farHand: [140, 196] },
+    end: { hip: [93.4, 167.6], torso: -24.3, hand: [118, 160], elbowBend: 1, foot: [26, 196], kneeBend: 1, farHand: [140, 196] },
+    props: [FLOOR],
+    focus: ['abs', 'back'],
+    held: 'dumbbell',
+    caption: 'En plancha, tira de la mancuerna hacia la cadera sin que el cuerpo gire.',
+  },
   // ---------- Abdomen ----------
   hollow: {
     start: { hip: [96, 188], torso: -179, hand: [98, 184], elbowBend: 1, foot: [169, 188], kneeBend: -1 },

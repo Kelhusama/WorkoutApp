@@ -17,6 +17,9 @@ Estado a 22 de noviembre de 2026. Lista viva: lo que está flojo, por qué impor
 - **La carga y el «cómo estabas» de cada entrenamiento se guardan, pero aún no se usan para decidir nada.** El aviso de fatiga sigue mirando solo sesiones de casa, gimnasio y dominadas. Lo lógico es que la carga semanal y los días «cansado» o «con molestias» lo alimenten.
 - **Gimnasio y sesiones de casa con detalle siguen siendo una vez al día cada una.** Una segunda se apunta en modo rápido, sin series.
 - **La duración solo se mide en las sesiones guiadas** de casa y de dominadas; en el resto se pone a mano o queda vacía.
+- **El día de core no guarda las series una a una**, solo el entrenamiento y lo que toca la próxima vez. No sale en las gráficas por ejercicio.
+- **El objetivo de la prueba (12 kg) no se puede cargar** con una pesa de 8 y una mancuerna de 10. Falta decidir si pasa a 10 kg.
+- **La escalera depende de que se conteste lo que quedaba** en la última serie: sin esa respuesta, repite el peldaño.
 - **El gimnasio no cuenta para decidir cargas.** Se apunta qué se trabajó (tirón, empuje, pierna), pero el entrenador no lo usa para el volumen semanal ni para subir o bajar.
 - **Con rutinas de 20 minutos, el volumen de pecho y bíceps en casa queda por debajo de la zona de hipertrofia.** Es coherente con priorizar dominadas; el músculo tiene que venir del gimnasio.
 - **El plan de dominadas da por hecho que la prueba cae en sábado.** Si se cambia la fecha, los días de la semana no se recolocan bien.

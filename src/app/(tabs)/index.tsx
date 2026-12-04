@@ -17,7 +17,7 @@ import { monthlyCheck } from '@/domain/physique';
 import { stretchedOn } from '@/db/stretch';
 import { addDays, formatLong, formatShort, today as getToday, weekStart, weekdayIndex } from '@/domain/dates';
 import { getTrialLogs } from '@/db/event';
-import { eventName, platesWarning, LIFTS, gripPlan, gripPlanText, doneThisWeek, doseText, isPullupDay, pullupDose, pullupMark, pullupsPausedBy, withoutTrialWork, prescription as trialDose, todayPlan as trialToday, type TrialLog } from '@/domain/event';
+import { eventName, platesWarning, LIFTS, gripPlan, gripPlanText, doneThisWeek, doseText, isCoreDay, isPullupDay, pullupDose, pullupMark, pullupsPausedBy, withoutTrialWork, prescription as trialDose, todayPlan as trialToday, type TrialLog } from '@/domain/event';
 import { prescriptionShort } from '@/domain/format';
 import { needsDeload } from '@/domain/gymTools';
 import { WALK_LABEL } from '@/domain/march';
@@ -216,6 +216,9 @@ export default function TodayScreen() {
       )}
 
       {/* La prueba manda: sus dominadas van antes que la sesión del día */}
+      {trial.week && trialActive && isCoreDay(todayDate) && !(day?.workouts ?? []).some((w) => w.type === 'core') && (
+        <PlanRow icon="shield-outline" title="Hoy toca core" detail="Unos 20 minutos de abdomen y agarre, con la pesa y la mancuerna. Hoy los brazos descansan." onPress={() => router.push('/core')} />
+      )}
       {trial.week && !isPullupDay(todayDate) && !pullupsPausedBy(gear) && !trialLogs.some((l) => l.lift === 'dominada' && l.date === todayDate) && (
         <PlanRow
           icon="trophy-outline"

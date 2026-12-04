@@ -29,7 +29,9 @@ import { estimate1RM } from '@/domain/strength';
 import { CORE_KEYS, LEG_KEYS, hasNextStage, initialPrescription, stageNote, type Slot } from '@/domain/templates';
 import { getExerciseHistory, getExerciseReserves } from './stats';
 import { tripOn, type TravelGear, type Trip } from '@/domain/travel';
+import { requiredOn } from '@/domain/event';
 import { trained, type Workout } from '@/domain/workouts';
+import { getTrialActive } from './settings';
 import { getWorkouts } from './workouts';
 
 export type LogKind = SessionKind | 'gym';
@@ -211,6 +213,8 @@ export async function loadDays(db: SQLiteDatabase, from: ISODate, to: ISODate) {
   const logs = await getLogsBetween(db, firstMonday, lastSunday);
   const trips = await getTrips(db, addDays(firstMonday, -1), lastSunday);
   const allWorkouts = await getWorkouts(db, firstMonday, lastSunday);
+  // Con el plan de la prueba activo solo son obligatorios las dominadas y el core.
+  const trialOn = await getTrialActive(db);
   // Un día de movilidad está hecho si ese día hubo flexibilidad o estiramientos.
   const mobility = new Set(
     (
@@ -264,7 +268,8 @@ export async function loadDays(db: SQLiteDatabase, from: ISODate, to: ISODate) {
         type,
         log,
         trip,
-        status: dayStatus(type, d, todayDate, logged, !!trip),
+        // Un día pasado sin entrenar solo cuenta como «sin hacer» si tocaba algo indispensable, o si se marcó a mano.
+        status: ((st) => (trialOn && st === 'missed' && log?.status !== 'missed' && requiredOn(d) === null ? 'rest' : st))(dayStatus(type, d, todayDate, logged, !!trip)),
         overridden: overrides.has(d),
         focus,
         workouts,

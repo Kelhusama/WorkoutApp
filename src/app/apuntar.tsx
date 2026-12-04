@@ -17,6 +17,7 @@ import { LoadPicker, StatePicker } from '@/ui/WorkoutFields';
 /** Pantallas que apuntan un entrenamiento con todos sus detalles. */
 const DETAILED: { label: string; detail: string; icon: IconName; go: (date: ISODate) => void; todayOnly?: boolean }[] = [
   { label: 'Dominadas o peso muerto', detail: 'Plan de la prueba: series, lastre y agarre', icon: 'trophy', go: (date) => router.push({ pathname: '/prueba', params: { date } }) },
+  { label: 'Core', detail: 'Sesión guiada de abdomen y agarre', icon: 'shield-outline', go: (date) => router.push({ pathname: '/core', params: { date } }) },
   { label: 'Gimnasio', detail: 'Qué has trabajado y el press de banca', icon: 'barbell', go: (date) => router.push({ pathname: '/gimnasio', params: { date } }) },
   { label: 'Casa: Tirón', detail: 'Ejercicio a ejercicio, con sus series', icon: 'arrow-down-circle', go: (date) => router.push({ pathname: '/sesion/[kind]', params: { kind: 'A', date } }) },
   { label: 'Casa: Empuje', detail: 'Ejercicio a ejercicio, con sus series', icon: 'arrow-up-circle', go: (date) => router.push({ pathname: '/sesion/[kind]', params: { kind: 'B', date } }) },

@@ -573,6 +573,22 @@ export function pullRole(date: ISODate, eventDate: ISODate = eventConfig.date): 
   return ROLES_BY_DAYS[n]?.[i] ?? 'fuerza';
 }
 
+/**
+ * Día de core de la semana: el día entre semana en que los brazos descansan de las dominadas.
+ * Con cuatro días de dominadas, el miércoles; con tres (lunes, miércoles y viernes), el martes.
+ * En la semana de la prueba no hay.
+ */
+export function isCoreDay(date: ISODate, eventDate: ISODate = eventConfig.date): boolean {
+  const week = todayPlan(date, eventDate).week;
+  if (!week || date < week.from || week.phase === 'descarga') return false;
+  return weekdayIndex(date) === (pullupDaysFor(week) === 3 ? 1 : 2);
+}
+
+/** Lo indispensable de un día mientras dura el plan: dominadas o core. Lo demás es opcional. */
+export function requiredOn(date: ISODate, eventDate: ISODate = eventConfig.date): 'dominadas' | 'core' | null {
+  return isPullupDay(date, eventDate) ? 'dominadas' : isCoreDay(date, eventDate) ? 'core' : null;
+}
+
 /** «lunes fuerza, martes variedad, jueves fuerza con pausa y viernes suave». */
 export function rolesText(week: WeekPlan): string {
   const parts: string[] = [];
@@ -727,6 +743,33 @@ export function slowNegatives(date: ISODate, logs: readonly TrialLog[], eventDat
   if (!week || week.phase === 'descarga' || !isPullupDay(date, eventDate)) return 0;
   if (isEasyPullupDay(date, eventDate) || isMaxTestDay(date, eventDate) || isPullupDay(addDays(date, -1), eventDate)) return 0;
   return pullFatigue(logs, date) ? 0 : 2;
+}
+
+/**
+ * Avisos del día de core, a las mismas horas que los demás y hasta que se apunte.
+ * `done`: días en los que ya hay una sesión de core.
+ */
+export function planCoreReminders(times: readonly string[], now: Date, today: ISODate, horizonDays = 14, done: ReadonlySet<ISODate> = new Set()): TrialReminder[] {
+  const hours = times
+    .map((t) => /^(\d{1,2}):(\d{2})$/.exec(t.trim()))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => ({ h: Number(m[1]), m: Number(m[2]) }))
+    .filter((t) => t.h < 24 && t.m < 60)
+    .sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m))
+    .slice(0, 3);
+  const bodies = ['Unos 20 minutos de abdomen y agarre, con la pesa y la mancuerna.', 'Sigue pendiente. Hoy los brazos descansan: aprovecha.', 'Último aviso de hoy para el core. Si no puede ser, mañana sigues con las dominadas.'];
+  const out: TrialReminder[] = [];
+  for (let i = 0; i < horizonDays; i++) {
+    const date = addDays(today, i);
+    if (!isCoreDay(date) || done.has(date)) continue;
+    hours.forEach((t, k) => {
+      const at = fromISODate(date);
+      at.setHours(t.h, t.m, 0, 0);
+      if (at <= now) return;
+      out.push({ id: `rem-core-${date}-${k}`, at, title: 'Hoy toca core', body: bodies[Math.min(k, bodies.length - 1)] });
+    });
+  }
+  return out;
 }
 
 /** De viaje solo hay barra si el hotel tiene gimnasio. Sin barra, las dominadas del plan se paran ese día. */

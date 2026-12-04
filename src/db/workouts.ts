@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ISODate } from '@/domain/dates';
+import { isCompleted, progress, type Feeling, type Prescription } from '@/domain/progression';
+import type { Slot } from '@/domain/templates';
 import type { Load, State, Workout } from '@/domain/workouts';
 
 interface Row {
@@ -189,4 +191,51 @@ export async function setWorkoutMeta(db: SQLiteDatabase, source: string, sourceI
   await syncWorkouts(db);
   if (meta.state !== undefined) await db.runAsync('UPDATE workout SET state = ? WHERE source = ? AND source_id = ?', meta.state, source, sourceId);
   if (meta.minutes != null && meta.minutes > 0) await db.runAsync('UPDATE workout SET minutes = ? WHERE source = ? AND source_id = ?', Math.round(meta.minutes), source, sourceId);
+}
+
+/**
+ * Guarda una sesión del día de core: un entrenamiento de tipo «core» y, según cómo haya salido cada ejercicio,
+ * lo que se pedirá la próxima vez. La carga sale de cómo fue la sesión (fácil, normal o dura).
+ * Si ese día ya había una sesión de core apuntada, se sustituye y la progresión no se aplica dos veces.
+ */
+export async function saveCoreSession(
+  db: SQLiteDatabase,
+  s: { date: ISODate; feeling: Feeling; state: State | null; minutes: number | null; slots: readonly Slot[]; targets: Record<string, Prescription>; values: Record<string, number[]> },
+): Promise<{ key: string; next: Prescription; changed: boolean }[]> {
+  const load: Load = s.feeling === 'facil' ? 1 : s.feeling === 'normal' ? 2 : 3;
+  const existing = await db.getFirstAsync<{ id: number }>("SELECT id FROM workout WHERE date = ? AND type = 'core' AND source IS NULL ORDER BY id LIMIT 1", s.date);
+  const out: { key: string; next: Prescription; changed: boolean }[] = [];
+  if (existing) {
+    await db.runAsync('UPDATE workout SET minutes = COALESCE(?, minutes), load = ?, state = ? WHERE id = ?', s.minutes, load, s.state, existing.id);
+    return out;
+  }
+  await db.runAsync(
+    "INSERT INTO workout (date, type, title, minutes, load, state, edited, created_at) VALUES (?, 'core', 'Core', ?, ?, ?, 1, ?)",
+    s.date,
+    s.minutes,
+    load,
+    s.state,
+    new Date().toISOString(),
+  );
+  for (const slot of s.slots) {
+    const target = s.targets[slot.key];
+    const done = s.values[slot.key] ?? [];
+    // Un ejercicio saltado (todo a cero) ni sube ni baja.
+    if (!target || !done.some((v) => v > 0)) continue;
+    const result = progress(target, slot, { completed: isCompleted(target, done), feeling: s.feeling });
+    const changed = result.change !== 'none' && result.change !== 'variante';
+    if (changed) {
+      await db.runAsync(
+        `INSERT INTO prescription (slot_key, sets, reps, tempo, updated_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(slot_key) DO UPDATE SET sets = excluded.sets, reps = excluded.reps, tempo = excluded.tempo, updated_at = excluded.updated_at`,
+        slot.key,
+        result.next.sets,
+        result.next.reps,
+        result.next.tempo,
+        new Date().toISOString(),
+      );
+    }
+    out.push({ key: slot.key, next: result.next, changed });
+  }
+  return out;
 }

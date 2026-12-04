@@ -51,6 +51,7 @@ export const WORKOUT_TYPES: Record<string, { label: string; icon: string; counts
   dominadas: { label: 'Dominadas', icon: 'trophy', counts: true },
   peso_muerto: { label: 'Peso muerto', icon: 'trophy-outline', counts: true },
   caminata: { label: 'Caminata', icon: 'walk', counts: true },
+  core: { label: 'Core', icon: 'shield-outline', counts: true },
   movilidad: { label: 'Movilidad', icon: 'body', counts: true },
   estiramientos: { label: 'Estiramientos', icon: 'accessibility', counts: true },
   otro: { label: 'Otro deporte', icon: 'fitness', counts: true },
